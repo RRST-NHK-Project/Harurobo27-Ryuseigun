@@ -21,6 +21,7 @@ ament_target_dependencies(
   "rclcpp"
   "std_msgs"
   "sensor_msgs"
+  "common"
 )
 
 install(TARGETS omni_value_only

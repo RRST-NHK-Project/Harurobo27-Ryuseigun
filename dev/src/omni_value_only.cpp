@@ -15,10 +15,11 @@ SPDX-License-Identifier: MIT
 #include "sensor_msgs/msg/joy.hpp"
 #include <std_msgs/msg/int16_multi_array.hpp>
 #include <std_msgs/msg/int32_multi_array.hpp>
+#include <common/PacketController.hpp>
 
 // 以下マイコンに合わせて設定
-#define TX_DEVICE_ID 2 // 送信先マイコンのID
-#define RX_DEVICE_ID 2 // 受信先マイコンのID
+#define TX_DEVICE_ID 1 // 送信先マイコンのID
+#define RX_DEVICE_ID 1 // 受信先マイコンのID
 
 #define TX16NUM 24 // 送信データ数
 #define RX16NUM 17 // 受信データ数
@@ -37,7 +38,7 @@ public:
           rx_device_id_(rx_device_id) {
 
         // 配列を0で初期化
-        data_.assign(TX16NUM, 0);
+        //data_.assign(TX16NUM, 0); 行ごと削除
         /*
         マイコンに送信される配列"data_"
         debug: 機能未割り当て, MD: モータードライバー, TR: トランジスタ
@@ -71,7 +72,7 @@ public:
         */
 
         #define left_front data_[1] //左前　変数名変更
-        #define ledt_back data_[2]  //左後　変数名変更
+        #define left_back data_[2]  //左後　変数名変更
         #define right_front data_[3]//右前　変数名変更
         #define right_back data_[4] //右後　変数名変更
         #define speed 100/255*100   //速度pwm100に設定
@@ -106,20 +107,20 @@ private:
     void ps4_listener_callback(const sensor_msgs::msg::Joy::SharedPtr msg) {
 
         // コントローラーの入力を取得、使わない入力はコメントアウト推奨
-        float LS_X = -1 * msg->axes[0];
-        float LS_Y = msg->axes[1];
-        float RS_X = -1 * msg->axes[3];
-        float RS_Y = msg->axes[4];
+        //float LS_X = -1 * msg->axes[0];
+        //float LS_Y = msg->axes[1];
+        //float RS_X = -1 * msg->axes[3];
+        //float RS_Y = msg->axes[4];
 
         // bool CROSS = msg->buttons[0];
         //bool CIRCLE = msg->buttons[1];
         // bool TRIANGLE = msg->buttons[2];
         // bool SQUARE = msg->buttons[3];
 
-        // bool LEFT = msg->axes[6] == 1.0;
-        // bool RIGHT = msg->axes[6] == -1.0;
-        // bool UP = msg->axes[7] == 1.0;
-        // bool DOWN = msg->axes[7] == -1.0;
+        bool LEFT = msg->axes[6] == 1.0;
+        bool RIGHT = msg->axes[6] == -1.0;
+        bool UP = msg->axes[7] == 1.0;
+        bool DOWN = msg->axes[7] == -1.0;
 
         // bool L1 = msg->buttons[4];
         // bool R1 = msg->buttons[5];
@@ -145,23 +146,45 @@ private:
 
         // 以降、配列data_を操作する
         
-        if()
-        data_[1] = LS_Y * speed; // MD1に左スティックY軸の値を送信
-
-        /*
-        if(CIRCLE){
-          std::cout<<"motor"<<std::endl;
-          data_[1] = 30;
+        if(UP){
+        ctrlPkt_.setMD(left_front, 100);
+        ctrlPkt_.setMD(right_front, 100);
+        ctrlPkt_.setMD(left_back, 100);
+        ctrlPkt_.setMD(right_back, 100);
         }
-        */
+        else if(DOWN){
+        ctrlPkt_.setMD(left_front, -100);
+        ctrlPkt_.setMD(right_front, -100);
+        ctrlPkt_.setMD(left_back, -100);
+        ctrlPkt_.setMD(right_back, -100);
+        }
+        else if(LEFT){
+        ctrlPkt_.setMD(left_front, -100);
+        ctrlPkt_.setMD(right_front, 100);
+        ctrlPkt_.setMD(left_back, 100);
+        ctrlPkt_.setMD(right_back, -100);
+        }
+        else if(LEFT){
+        ctrlPkt_.setMD(left_front, 100);
+        ctrlPkt_.setMD(right_front, -100);
+        ctrlPkt_.setMD(left_back, -100);
+        ctrlPkt_.setMD(right_back, 100);
+        }
+        else{
+        ctrlPkt_.setMD(left_front, 0);
+        ctrlPkt_.setMD(right_front, 0);
+        ctrlPkt_.setMD(left_back, 0);
+        ctrlPkt_.setMD(right_back, 0);
+        }
+        }
 
 
         // デバッグ用
         // RCLCPP_INFO(
         //     get_logger(),
-        //     "data_[1-4]=[%d,%d,%d,%d], data_[9-12]=[%d,%d,%d,%d]",
-        //     data_[1], data_[2], data_[3], data_[4],
-        //     data_[9], data_[10], data_[11], data_[12]);
+        //     "ctrlPkt_[1-4]=[%d,%d,%d,%d], data_[9-12]=[%d,%d,%d,%d]",
+        //     ctrlPkt_[1], ctrlpkt_[2], ctrlPkt_[3], ctrlPkt_[4],
+        //     ctrlPkt_[9], ctrlPkt_[10], ctrlPkt_[11], ctrlPkt_[12]);
 
         // 配列操作ここまで
 
@@ -171,7 +194,8 @@ private:
     void publisher_timer_callback() {
         std_msgs::msg::Int16MultiArray msg;
 
-        msg.data = data_;
+        //msg.data = data_; 下の行に書き換え
+        mas.data = ctrlPkt_.toVector();
 
         publisher_->publish(msg);
     }
@@ -211,7 +235,8 @@ private:
     rclcpp::Subscription<std_msgs::msg::Int16MultiArray>::SharedPtr sensor_sub_;
     rclcpp::TimerBase::SharedPtr timer_;
 
-    std::vector<int16_t> data_;
+    //std::vector<int16_t> data_; 下の行の書き換え
+    PacketController ctrPkt_;
 };
 
 int main(int argc, char *argv[]) {

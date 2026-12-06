@@ -17,8 +17,8 @@ SPDX-License-Identifier: MIT
 #include <std_msgs/msg/int32_multi_array.hpp>
 
 // 以下マイコンに合わせて設定
-#define TX_DEVICE_ID 2 // 送信先マイコンのID
-#define RX_DEVICE_ID 2 // 受信先マイコンのID
+#define TX_DEVICE_ID 1 // 送信先マイコンのID
+#define RX_DEVICE_ID 1 // 受信先マイコンのID
 
 #define TX16NUM 24 // 送信データ数
 #define RX16NUM 17 // 受信データ数

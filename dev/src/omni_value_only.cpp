@@ -15,7 +15,7 @@ SPDX-License-Identifier: MIT
 #include "sensor_msgs/msg/joy.hpp"
 #include <std_msgs/msg/int16_multi_array.hpp>
 #include <std_msgs/msg/int32_multi_array.hpp>
-#include <common/PacketController.hpp>
+#include "common/PacketController.hpp"
 
 // 以下マイコンに合わせて設定
 #define TX_DEVICE_ID 1 // 送信先マイコンのID
@@ -71,10 +71,10 @@ public:
         | data[24] | TR8 | 0 or 1|
         */
 
-        #define left_front data_[1] //左前　変数名変更
-        #define left_back data_[2]  //左後　変数名変更
-        #define right_front data_[3]//右前　変数名変更
-        #define right_back data_[4] //右後　変数名変更
+        #define left_front MD1 //左前　変数名変更
+        #define left_back MD2  //左後　変数名変更
+        #define right_front MD3//右前　変数名変更
+        #define right_back MD4 //右後　変数名変更
         #define speed 100/255*100   //速度pwm100に設定
 
 
@@ -151,24 +151,28 @@ private:
         ctrlPkt_.setMD(right_front, 100);
         ctrlPkt_.setMD(left_back, 100);
         ctrlPkt_.setMD(right_back, 100);
+        std::cout << "UP" << std::endl;
         }
         else if(DOWN){
         ctrlPkt_.setMD(left_front, -100);
         ctrlPkt_.setMD(right_front, -100);
         ctrlPkt_.setMD(left_back, -100);
         ctrlPkt_.setMD(right_back, -100);
+        std::cout << "DOWN" << std::endl;
         }
         else if(LEFT){
         ctrlPkt_.setMD(left_front, -100);
         ctrlPkt_.setMD(right_front, 100);
         ctrlPkt_.setMD(left_back, 100);
         ctrlPkt_.setMD(right_back, -100);
+        std::cout << "LEFT" << std::endl;
         }
-        else if(LEFT){
+        else if(RIGHT){
         ctrlPkt_.setMD(left_front, 100);
         ctrlPkt_.setMD(right_front, -100);
         ctrlPkt_.setMD(left_back, -100);
         ctrlPkt_.setMD(right_back, 100);
+        std::cout << "RIGHT" << std::endl;
         }
         else{
         ctrlPkt_.setMD(left_front, 0);
@@ -176,7 +180,7 @@ private:
         ctrlPkt_.setMD(left_back, 0);
         ctrlPkt_.setMD(right_back, 0);
         }
-        }
+        //}
 
 
         // デバッグ用
@@ -195,7 +199,7 @@ private:
         std_msgs::msg::Int16MultiArray msg;
 
         //msg.data = data_; 下の行に書き換え
-        mas.data = ctrlPkt_.toVector();
+        msg.data = ctrlPkt_.toVector();
 
         publisher_->publish(msg);
     }
@@ -236,7 +240,7 @@ private:
     rclcpp::TimerBase::SharedPtr timer_;
 
     //std::vector<int16_t> data_; 下の行の書き換え
-    PacketController ctrPkt_;
+    PacketController ctrlPkt_;
 };
 
 int main(int argc, char *argv[]) {

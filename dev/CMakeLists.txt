@@ -10,6 +10,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(common REQUIRED)
 
 add_executable(omni_value_only src/omni_value_only.cpp)
 target_include_directories(omni_value_only PUBLIC

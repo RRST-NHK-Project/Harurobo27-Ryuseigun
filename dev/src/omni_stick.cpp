@@ -31,6 +31,7 @@ SPDX-License-Identifier: MIT
 #define DEADZONE_R 0.3
 
 //追加
+#define JOY_TIMEOUT_SEC 0.5  // joyがこの秒数来なかったら停止
 float target_v[4] = {0.0, 0.0, 0.0, 0.0}; // 目標速度（rps）
     /*
     v[0] = 左前(MD1)    v[1] = 右前(MD3)
@@ -45,6 +46,7 @@ const float speed_HIGH = 1;
 #define left_back MD2  //左後　変数名変更
 #define right_front MD3//右前　変数名変更
 #define right_back MD4 //右後　変数名変更
+
 
 
 class HardWareControl : public rclcpp::Node {
@@ -86,6 +88,7 @@ public:
         | data[24] | TR8 | 0 or 1|
         */
 
+        last_joy_time_ = this->now();
         // joyノードのSubscribe
         joy_sub_ = this->create_subscription<sensor_msgs::msg::Joy>(
             "joy", 10,
@@ -113,7 +116,7 @@ public:
 
 private:
     void ps4_listener_callback(const sensor_msgs::msg::Joy::SharedPtr msg) {
-
+        last_joy_time_ = this->now();   // joyを受け取った時刻を記録
         // コントローラーの入力を取得、使わない入力はコメントアウト推奨
         float LS_X = -1 * msg->axes[0];
         float LS_Y = msg->axes[1];
@@ -212,10 +215,30 @@ private:
 
     // publish
     void publisher_timer_callback() {
+        double blank = (this->now() - last_joy_time_).seconds();
+
+        if (blank > JOY_TIMEOUT_SEC) {
+            // joyが途切れた → 全輪停止
+            for (int i = 0; i < 4; i++) {
+                target_v[i] = 0;
+            }
+            ctrlPkt_.setMD(left_front, 0);
+            ctrlPkt_.setMD(right_front, 0);
+            ctrlPkt_.setMD(left_back, 0);
+            ctrlPkt_.setMD(right_back, 0);
+
+            if (!joy_timeout_) {  // 途切れた瞬間だけ警告
+                RCLCPP_WARN(this->get_logger(),
+                            "joy timeout (%.2f s). Motors stopped. Check controller / joy_node.", blank);
+                joy_timeout_ = true;
+            }
+        } else if (joy_timeout_) {  // 復帰した瞬間だけ通知
+            RCLCPP_INFO(this->get_logger(), "joy recovered.");
+            joy_timeout_ = false;
+        }
+
         std_msgs::msg::Int16MultiArray msg;
-
         msg.data = ctrlPkt_.toVector();
-
         publisher_->publish(msg);
     }
 
@@ -255,6 +278,8 @@ private:
     rclcpp::TimerBase::SharedPtr timer_;
 
     PacketController ctrlPkt_;
+    rclcpp::Time last_joy_time_;   // 最後にjoyを受け取った時刻
+    bool joy_timeout_ = false;     // タイムアウト中かどうか（ログを1回だけ出すため）
 };
 
 int main(int argc, char *argv[]) {

@@ -63,6 +63,7 @@
 | `teleop_tools` | ament_cmake | ホスト側制御ノード |
 | `ros2can_example` | ament_cmake | ros2can のサンプルプログラム |
 | `cpp_pubsub` | ament_cmake | 講習用の Pub/Sub サンプル |
+| `harurobo27_gui_ps4` | ament_cmake | rosbridge 経由のスマホ用 GUI（仮想 PS4 / serial_rx 表示） |
 | `ros2can` | ament_python | CAN バスに対応した通信ノード（サブモジュール） |
 | `serial_bridge` | ament_cmake | シリアル通信ノード（サブモジュール）。ros2can の前身 |
 
@@ -90,6 +91,7 @@
 | CubeMars 位置制御サンプル | `ros2 run ros2can_example cubemars_position_example` |
 | サーボ動作サンプル | `ros2 run ros2can_example servo_sweep_example` |
 | 仮想 PS4 コントローラー | `python3 src/virtual_ps4/virtual_ps4_gui.py` |
+| スマホ GUI（rosbridge） | `ros2 launch harurobo27_gui_ps4 gui.launch.py` → スマホで `http://<PC の IP>:8000` |
 
 ros2can の設定は `src/ros2can/config/ros2can.yaml` で行います。仮想 PS4 コントローラーは初回のみ `src/virtual_ps4/setup_uinput.sh` の実行が必要です。
 

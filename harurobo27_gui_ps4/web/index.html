@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14161a">
+<title>流星群 GUI</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1f2329;
+    --line: #353b45;
+    --text: #e6e8eb;
+    --muted: #8b939e;
+    --accent: #4da3ff;
+    --on: #ffb347;
+    --ok: #3ccf7a;
+    --ng: #ff5d5d;
+    --size: min(38vh, 22vw);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    overflow: hidden; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  body {
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* 上部バー */
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 6px 12px;
+    border-bottom: 1px solid var(--line); font-size: 14px; flex: none;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ng); flex: none; }
+  .dot.ok { background: var(--ok); }
+  header .title { font-weight: 600; }
+  header .status { color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px 10px; font-size: 14px;
+  }
+
+  main { flex: 1; display: flex; align-items: stretch; min-height: 0; padding: 8px; gap: 8px; }
+  .side { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .center { flex: 0 0 auto; width: clamp(150px, 22vw, 260px); display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+
+  /* L1/L2, R1/R2 */
+  .shoulder { display: flex; gap: 8px; flex: none; }
+  .side.right .shoulder { flex-direction: row-reverse; }
+  .btn {
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-weight: 600; font-size: 16px; touch-action: none;
+  }
+  .btn.on { background: var(--on); color: #1a1a1a; border-color: var(--on); }
+  .shoulder .btn { width: 64px; height: 44px; flex: none; }
+  .trigger {
+    position: relative; flex: 1; height: 44px; border-radius: 10px; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); touch-action: none;
+  }
+  .trigger .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--on); }
+  .side.right .trigger .fill { inset: 0 0 0 auto; }
+  .trigger .label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-weight: 600; mix-blend-mode: difference; pointer-events: none;
+  }
+
+  /* 十字キー・ボタン・スティック */
+  .pads { flex: 1; display: flex; align-items: center; justify-content: space-around; gap: 8px; min-height: 0; }
+  .side.right .pads { flex-direction: row-reverse; }
+  .cross {
+    width: var(--size); height: var(--size); display: grid;
+    grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px; flex: none;
+  }
+  .cross .btn { font-size: 20px; border-radius: 12px; }
+  .cross .btn.round { border-radius: 50%; }
+  .up { grid-area: 1 / 2; } .left { grid-area: 2 / 1; } .right-k { grid-area: 2 / 3; } .down { grid-area: 3 / 2; }
+  .tri { color: #5fd3a8; } .cir { color: #ff6f7d; } .crs { color: #7fb2ff; } .sqr { color: #e58ee0; }
+  .btn.on.tri, .btn.on.cir, .btn.on.crs, .btn.on.sqr { color: #1a1a1a; }
+
+  .stick {
+    position: relative; width: var(--size); height: var(--size); border-radius: 50%; flex: none;
+    background: radial-gradient(circle, #262b33 0%, var(--panel) 70%); border: 2px solid var(--line);
+    touch-action: none;
+  }
+  .stick .knob {
+    position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; border-radius: 50%;
+    transform: translate(-50%, -50%); background: #3a414c; border: 2px solid #59616d;
+    pointer-events: none;
+  }
+  .stick.active .knob { background: var(--accent); border-color: var(--accent); }
+  .stick .val {
+    position: absolute; bottom: -2px; left: 0; right: 0; text-align: center;
+    font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none;
+    transform: translateY(100%);
+  }
+
+  /* 中央 */
+  .menu { display: flex; gap: 6px; flex: none; }
+  .menu .btn { flex: 1; height: 36px; font-size: 12px; }
+  .monitor {
+    flex: 1; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 6px 8px; overflow: auto; touch-action: pan-y; font-size: 12px;
+  }
+  .monitor h2 { margin: 0 0 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .monitor .grid { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; font-variant-numeric: tabular-nums; }
+  .monitor .grid span:nth-child(odd) { color: var(--muted); }
+  .monitor .empty { color: var(--muted); }
+
+  /* 設定 */
+  dialog {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    width: min(420px, 92vw); padding: 16px; user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  dialog input {
+    width: 100%; padding: 8px; font-size: 16px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  dialog button { padding: 8px 16px; font-size: 15px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  dialog button.primary { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
+
+  /* 縦向きのときは案内を出す */
+  #rotate {
+    display: none; position: fixed; inset: 0; background: var(--bg); z-index: 10;
+    align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 18px; line-height: 1.6;
+  }
+  @media (orientation: portrait) { #rotate { display: flex; } }
+</style>
+</head>
+<body>
+  <header>
+    <span id="dot" class="dot"></span>
+    <span class="title">流星群</span>
+    <span id="status" class="status">未接続</span>
+    <button id="fs" type="button">全画面</button>
+    <button id="cfg" type="button">設定</button>
+  </header>
+
+  <main>
+    <!-- 左側 -->
+    <section class="side left">
+      <div class="shoulder">
+        <div class="btn" data-btn="4">L1</div>
+        <div class="trigger" data-trigger="L2"><div class="fill"></div><div class="label">L2</div></div>
+      </div>
+      <div class="pads">
+        <div class="cross">
+          <div class="btn up" data-dpad="up">▲</div>
+          <div class="btn left" data-dpad="left">◀</div>
+          <div class="btn right-k" data-dpad="right">▶</div>
+          <div class="btn down" data-dpad="down">▼</div>
+        </div>
+        <div class="stick" data-stick="L"><div class="knob"></div><div class="val">0.00, 0.00</div></div>
+      </div>
+    </section>
+
+    <!-- 中央 -->
+    <section class="center">
+      <div class="menu">
+        <div class="btn" data-btn="8">SHARE</div>
+        <div class="btn" data-btn="10">PS</div>
+        <div class="btn" data-btn="9">OPTIONS</div>
+      </div>
+      <div class="monitor">
+        <h2 id="rxTitle">/serial_rx_1</h2>
+        <div id="rx" class="empty">データなし</div>
+      </div>
+    </section>
+
+    <!-- 右側 -->
+    <section class="side right">
+      <div class="shoulder">
+        <div class="btn" data-btn="5">R1</div>
+        <div class="trigger" data-trigger="R2"><div class="fill"></div><div class="label">R2</div></div>
+      </div>
+      <div class="pads">
+        <div class="cross">
+          <div class="btn round up tri" data-btn="2">△</div>
+          <div class="btn round left sqr" data-btn="3">□</div>
+          <div class="btn round right-k cir" data-btn="1">○</div>
+          <div class="btn round down crs" data-btn="0">×</div>
+        </div>
+        <div class="stick" data-stick="R"><div class="knob"></div><div class="val">0.00, 0.00</div></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="rotate">スマホを横向きにしてください</div>
+
+  <dialog id="dlg">
+    <form method="dialog">
+      <label for="wsUrl">rosbridge の URL</label>
+      <input id="wsUrl" type="text" inputmode="url" autocomplete="off">
+      <label for="joyTopic">Joy を publish するトピック</label>
+      <input id="joyTopic" type="text" autocomplete="off">
+      <label for="rxTopic">表示する Int16MultiArray トピック（空欄で表示しない）</label>
+      <input id="rxTopic" type="text" autocomplete="off">
+      <div class="row">
+        <button value="cancel">キャンセル</button>
+        <button value="ok" class="primary">保存して再接続</button>
+      </div>
+    </form>
+  </dialog>
+
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------
+   設定（ブラウザに保存）
+------------------------------------------------------------------ */
+const DEFAULTS = {
+  wsUrl: `ws://${location.hostname || 'localhost'}:9090`,
+  joyTopic: '/joy',
+  rxTopic: '/serial_rx_1',
+};
+function loadConfig() {
+  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('harurobo27_gui_ps4') || '{}')); }
+  catch (e) { return Object.assign({}, DEFAULTS); }
+}
+function saveConfig(c) {
+  try { localStorage.setItem('harurobo27_gui_ps4', JSON.stringify(c)); } catch (e) { /* 保存できなくても動作はする */ }
+}
+let config = loadConfig();
+
+/* ------------------------------------------------------------------
+   PS4 互換の Joy 状態（joy_node と同じ並び）
+   axes:    0 LS_X(左+) 1 LS_Y(上+) 2 L2(離す1/押す-1) 3 RS_X(左+) 4 RS_Y(上+) 5 R2 6 十字X(左+) 7 十字Y(上+)
+   buttons: 0 × 1 ○ 2 △ 3 □ 4 L1 5 R1 6 L2 7 R2 8 SHARE 9 OPTIONS 10 PS 11 L3 12 R3
+------------------------------------------------------------------ */
+const axes = [0, 0, 1, 0, 0, 1, 0, 0];
+const buttons = new Array(13).fill(0);
+const dpad = { up: false, down: false, left: false, right: false };
+
+// 操作中は 20 Hz で送り続ける。中立に戻ったら NEUTRAL_REPEAT 回だけ中立を送って送信をやめる。
+// （触っていない端末・タブが中立を送り続けると、操作中の端末の値と混ざって 0/1 が交互になるため）
+const PUBLISH_PERIOD_MS = 50;
+const NEUTRAL_REPEAT = 5;
+const NEUTRAL_AXES = [0, 0, 1, 0, 0, 1, 0, 0];
+let dirty = false;
+let neutralLeft = 0; // あと何回中立を送るか
+
+function isNeutral() {
+  return axes.every((v, i) => v === NEUTRAL_AXES[i]) && buttons.every(b => b === 0);
+}
+
+function updateDpadAxes() {
+  axes[6] = dpad.left ? 1 : dpad.right ? -1 : 0;
+  axes[7] = dpad.up ? 1 : dpad.down ? -1 : 0;
+}
+
+function resetAll() {
+  const wasActive = !isNeutral();
+  axes.splice(0, axes.length, 0, 0, 1, 0, 0, 1, 0, 0);
+  buttons.fill(0);
+  Object.keys(dpad).forEach(k => { dpad[k] = false; });
+  document.querySelectorAll('.btn.on').forEach(el => el.classList.remove('on'));
+  document.querySelectorAll('.stick').forEach(el => {
+    el.classList.remove('active');
+    el.querySelector('.knob').style.transform = 'translate(-50%, -50%)';
+    el.querySelector('.val').textContent = '0.00, 0.00';
+  });
+  document.querySelectorAll('.trigger .fill').forEach(el => { el.style.width = '0'; });
+  if (wasActive) dirty = true; // 触っていなかった端末は何も送らない
+}
+
+/* ------------------------------------------------------------------
+   rosbridge クライアント（roslib.js を使わない最小実装。オフラインでも動く）
+------------------------------------------------------------------ */
+const dotEl = document.getElementById('dot');
+const statusEl = document.getElementById('status');
+let ws = null;
+let connected = false;
+let reconnectTimer = null;
+
+function setStatus(ok, text) {
+  connected = ok;
+  dotEl.classList.toggle('ok', ok);
+  statusEl.textContent = text;
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+function connect() {
+  clearTimeout(reconnectTimer);
+  if (ws) { ws.onclose = null; ws.close(); }
+  setStatus(false, `接続中… ${config.wsUrl}`);
+  try {
+    ws = new WebSocket(config.wsUrl);
+  } catch (e) {
+    setStatus(false, `URL が不正: ${config.wsUrl}`);
+    return;
+  }
+  ws.onopen = () => {
+    setStatus(true, `接続済み ${config.wsUrl}`);
+    send({ op: 'advertise', topic: config.joyTopic, type: 'sensor_msgs/msg/Joy' });
+    if (config.rxTopic) {
+      send({ op: 'subscribe', topic: config.rxTopic, type: 'std_msgs/msg/Int16MultiArray', throttle_rate: 100 });
+    }
+    if (!isNeutral()) dirty = true;
+  };
+  ws.onmessage = (ev) => {
+    let m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.op === 'publish' && m.topic === config.rxTopic) showRx(m.msg.data || []);
+    else if (m.op === 'status' && m.level === 'error') statusEl.textContent = `エラー: ${m.msg}`;
+  };
+  ws.onclose = () => {
+    setStatus(false, '切断 — 2 秒後に再接続');
+    reconnectTimer = setTimeout(connect, 2000);
+  };
+  ws.onerror = () => { /* onclose で処理する */ };
+}
+
+function publishJoy() {
+  if (!connected) return;
+  const now = Date.now();
+  send({
+    op: 'publish',
+    topic: config.joyTopic,
+    msg: {
+      header: { stamp: { sec: Math.floor(now / 1000), nanosec: (now % 1000) * 1e6 }, frame_id: 'web_gui' },
+      axes: axes.map(v => Math.round(v * 1000) / 1000),
+      buttons: buttons.slice(),
+    },
+  });
+  dirty = false;
+}
+
+// 変化があればすぐ送る + 操作中は定期的にも送る
+let lastSent = 0;
+function tick(t) {
+  const neutral = isNeutral();
+  if (dirty) {
+    if (neutral) neutralLeft = NEUTRAL_REPEAT;
+  } else if (t - lastSent < PUBLISH_PERIOD_MS) {
+    return;
+  } else if (neutral) {
+    if (neutralLeft <= 0) return; // 触っていないので送らない
+    neutralLeft--;
+  }
+  publishJoy();
+  lastSent = t;
+}
+function loop(t) { tick(t); requestAnimationFrame(loop); }
+// 画面を描画していないときも止まらないよう setInterval でも保険をかける
+setInterval(() => tick(performance.now()), PUBLISH_PERIOD_MS);
+
+/* ------------------------------------------------------------------
+   serial_rx の表示
+------------------------------------------------------------------ */
+const rxEl = document.getElementById('rx');
+const rxTitleEl = document.getElementById('rxTitle');
+function showRx(data) {
+  rxEl.className = 'grid';
+  rxEl.innerHTML = data.map((v, i) => `<span>[${i}]</span><span>${v}</span>`).join('');
+}
+function resetRxView() {
+  rxTitleEl.textContent = config.rxTopic || '（モニタなし）';
+  rxEl.className = 'empty';
+  rxEl.textContent = config.rxTopic ? 'データなし' : '';
+}
+
+/* ------------------------------------------------------------------
+   入力 UI
+------------------------------------------------------------------ */
+// 押している間だけ 1 になる要素の共通処理（マルチタッチ対応）
+function capture(el, id) {
+  try { el.setPointerCapture(id); } catch (e) { /* キャプチャできなくても入力は受け付ける */ }
+}
+function holdable(el, onDown, onUp) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    capture(el, e.pointerId);
+    el.classList.add('on');
+    onDown(e);
+    if (navigator.vibrate) navigator.vibrate(10);
+  });
+  const up = (e) => { el.classList.remove('on'); onUp(e); };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+}
+
+document.querySelectorAll('[data-btn]').forEach(el => {
+  const i = Number(el.dataset.btn);
+  holdable(el, () => { buttons[i] = 1; dirty = true; }, () => { buttons[i] = 0; dirty = true; });
+});
+
+document.querySelectorAll('[data-dpad]').forEach(el => {
+  const k = el.dataset.dpad;
+  holdable(el, () => { dpad[k] = true; updateDpadAxes(); dirty = true; },
+               () => { dpad[k] = false; updateDpadAxes(); dirty = true; });
+});
+
+// L2 / R2: 横になぞった量がアナログ値（中央寄りが深押し）
+document.querySelectorAll('[data-trigger]').forEach(el => {
+  const isL = el.dataset.trigger === 'L2';
+  const axisIdx = isL ? 2 : 5;
+  const btnIdx = isL ? 6 : 7;
+  const fill = el.querySelector('.fill');
+  const set = (v) => {
+    v = Math.max(0, Math.min(1, v));
+    axes[axisIdx] = 1 - 2 * v;
+    buttons[btnIdx] = v > 0.05 ? 1 : 0;
+    fill.style.width = `${v * 100}%`;
+    dirty = true;
+  };
+  const fromEvent = (e) => {
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    return isL ? x : 1 - x;
+  };
+  let active = null;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    active = e.pointerId;
+    capture(el, e.pointerId);
+    set(fromEvent(e));
+  });
+  el.addEventListener('pointermove', (e) => { if (e.pointerId === active) set(fromEvent(e)); });
+  const up = (e) => { if (e.pointerId === active) { active = null; set(0); } };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+});
+
+// スティック: 触れた位置から動かした量（指を離すと中立に戻る）
+document.querySelectorAll('[data-stick]').forEach(el => {
+  const isL = el.dataset.stick === 'L';
+  const ix = isL ? 0 : 3;
+  const iy = isL ? 1 : 4;
+  const knob = el.querySelector('.knob');
+  const val = el.querySelector('.val');
+  let active = null;
+
+  const update = (e) => {
+    const r = el.getBoundingClientRect();
+    const radius = r.width / 2;
+    let dx = (e.clientX - (r.left + radius)) / radius;
+    let dy = (e.clientY - (r.top + radius)) / radius;
+    const len = Math.hypot(dx, dy);
+    if (len > 1) { dx /= len; dy /= len; }
+    axes[ix] = -dx; // joy_node と同じく左が +
+    axes[iy] = -dy; // 上が +
+    const px = dx * radius * 0.7, py = dy * radius * 0.7;
+    knob.style.transform = `translate(calc(-50% + ${px}px), calc(-50% + ${py}px))`;
+    val.textContent = `${axes[ix].toFixed(2)}, ${axes[iy].toFixed(2)}`;
+    dirty = true;
+  };
+  const release = () => {
+    axes[ix] = 0; axes[iy] = 0;
+    knob.style.transform = 'translate(-50%, -50%)';
+    val.textContent = '0.00, 0.00';
+    el.classList.remove('active');
+    dirty = true;
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    active = e.pointerId;
+    capture(el, e.pointerId);
+    el.classList.add('active');
+    update(e);
+  });
+  el.addEventListener('pointermove', (e) => { if (e.pointerId === active) update(e); });
+  const up = (e) => { if (e.pointerId === active) { active = null; release(); } };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+});
+
+// アプリ切り替え・画面ロック時は全入力を中立にして送る（暴走防止）
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetAll(); tick(performance.now()); } });
+window.addEventListener('blur', () => { resetAll(); tick(performance.now()); });
+window.addEventListener('pagehide', () => { resetAll(); tick(performance.now()); });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* ------------------------------------------------------------------
+   全画面・設定
+------------------------------------------------------------------ */
+document.getElementById('fs').addEventListener('click', async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape').catch(() => {});
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch (e) { /* iOS Safari などは非対応 */ }
+});
+
+const dlg = document.getElementById('dlg');
+document.getElementById('cfg').addEventListener('click', () => {
+  resetAll();
+  document.getElementById('wsUrl').value = config.wsUrl;
+  document.getElementById('joyTopic').value = config.joyTopic;
+  document.getElementById('rxTopic').value = config.rxTopic;
+  dlg.showModal();
+});
+dlg.addEventListener('close', () => {
+  if (dlg.returnValue !== 'ok') return;
+  config = {
+    wsUrl: document.getElementById('wsUrl').value.trim() || DEFAULTS.wsUrl,
+    joyTopic: document.getElementById('joyTopic').value.trim() || DEFAULTS.joyTopic,
+    rxTopic: document.getElementById('rxTopic').value.trim(),
+  };
+  saveConfig(config);
+  resetRxView();
+  connect();
+});
+
+resetRxView();
+connect();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -63,6 +63,10 @@
   .opt:active { transform: scale(0.97); }
   .opt.sel { background: var(--on); border-color: var(--on); color: #1a1205; }
   .opt:disabled { opacity: .4; }
+  .opt .init { display: block; font-size: 11px; font-weight: 400; opacity: .8; }
+  /* 長押しボタン: 押している間だけ色が付く。長押しメニューやスクロールが出ないようにする */
+  .opt.hold { touch-action: none; }
+  .opt.hold.on { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
   @media (max-width: 420px) {
     .group { grid-template-columns: 1fr; }
   }
@@ -99,19 +103,20 @@
       <h2>サイコロ</h2>
 
       <div class="group">
-        <div class="label">幅<small id="t_width"></small></div>
-        <div class="opts" data-key="width">
-          <button class="opt" data-val="1">開</button>
-          <button class="opt" data-val="0">閉</button>
+        <div class="label">サイコロの回転<small id="t_rotate">初期値 90°（まだ送っていない）</small></div>
+        <div class="opts" data-key="rotate">
+          <button class="opt" data-val="0">0°</button>
+          <button class="opt sel" data-val="90">90°<span class="init">初期値</span></button>
+          <button class="opt" data-val="180">180°</button>
+          <button class="opt" data-val="270">270°</button>
         </div>
       </div>
 
       <div class="group">
-        <div class="label">サイコロの回転<small id="t_rotate"></small></div>
-        <div class="opts" data-key="rotate">
-          <button class="opt" data-val="90">90°</button>
-          <button class="opt" data-val="180">180°</button>
-          <button class="opt" data-val="270">270°</button>
+        <div class="label">幅<small id="t_width">押している間だけ動く</small></div>
+        <div class="opts" id="widthOpts">
+          <button class="opt hold" data-dir="1">開（長押し）</button>
+          <button class="opt hold" data-dir="-1">閉（長押し）</button>
         </div>
       </div>
 
@@ -119,8 +124,8 @@
         <div class="label">手首の回転<small id="t_wrist"></small></div>
         <div class="opts" data-key="wrist">
           <button class="opt" data-val="0">0°</button>
-          <button class="opt" data-val="45">45°</button>
           <button class="opt" data-val="90">90°</button>
+          <button class="opt" data-val="135">135°</button>
         </div>
       </div>
     </section>
@@ -135,7 +140,7 @@
     <form method="dialog">
       <label for="wsUrl">rosbridge の URL</label>
       <input id="wsUrl" type="text" inputmode="url" autocomplete="off">
-      <label for="widthTopic">幅の開閉のトピック（std_msgs/Int16）</label>
+      <label for="widthTopic">幅の開閉のトピック（std_msgs/Int16、1 開く / -1 閉じる / 0 止める）</label>
       <input id="widthTopic" type="text" autocomplete="off">
       <label for="rotateTopic">サイコロの回転のトピック（std_msgs/Int16）</label>
       <input id="rotateTopic" type="text" autocomplete="off">
@@ -172,13 +177,14 @@ let config = loadConfig();
 
 /* ------------------------------------------------------------------
    項目の定義
-     width : 1 = 開, 0 = 閉            （状態なので latch する）
-     rotate: 90 / 180 / 270 [deg]      （動作なので latch しない。後から起動したノードに再送されないように）
-     wrist : 0 / 45 / 90 [deg]         （状態なので latch する）
+     rotate: 0 / 90 / 180 / 270 [deg]  絶対角。初期値は 90°（状態なので latch する）
+     width : 1 = 開く, -1 = 閉じる, 0 = 止める
+             押している間だけ 20 Hz で送り続ける（押した量だけ動く）。latch しない
+     wrist : 0 / 90 / 135 [deg]        絶対角（状態なので latch する）
 ------------------------------------------------------------------ */
 const ITEMS = {
-  width:  { topicKey: 'widthTopic',  latch: true,  name: '幅',           fmt: v => (v === 1 ? '開' : '閉') },
-  rotate: { topicKey: 'rotateTopic', latch: false, name: 'サイコロ回転', fmt: v => `${v}°` },
+  rotate: { topicKey: 'rotateTopic', latch: true,  name: 'サイコロ回転', fmt: v => `${v}°` },
+  width:  { topicKey: 'widthTopic',  latch: false, name: '幅',           fmt: v => (v > 0 ? '開く' : v < 0 ? '閉じる' : '停止') },
   wrist:  { topicKey: 'wristTopic',  latch: true,  name: '手首',         fmt: v => `${v}°` },
 };
 function topicOf(key) { return config[ITEMS[key].topicKey]; }
@@ -197,6 +203,7 @@ function setStatus(ok, text) {
   connected = ok;
   dotEl.classList.toggle('ok', ok);
   statusEl.textContent = text;
+  if (!ok) widthRelease(); // 切れたら長押しも離した扱いにする
   document.querySelectorAll('.opt').forEach(b => { b.disabled = !ok; });
 }
 
@@ -250,12 +257,71 @@ function select(key, value, btn) {
   log(`${topicOf(key)}  data: ${value}  (${item.name} ${item.fmt(value)})`);
 }
 
-document.querySelectorAll('.opts').forEach(group => {
+document.querySelectorAll('.opts[data-key]').forEach(group => {
   const key = group.dataset.key;
   group.querySelectorAll('.opt').forEach(btn => {
     btn.addEventListener('click', () => select(key, Number(btn.dataset.val), btn));
   });
 });
+
+/* ------------------------------------------------------------------
+   幅の開閉（長押し）
+   押している間: 1（開く）/ -1（閉じる）を 50 ms ごとに送り続ける
+   離したとき  : 0（停止）をすぐ送り、念のためあと STOP_REPEAT 回送る
+   通信が切れると停止を送れないので、受信ノード側でも
+   「一定時間（例: 0.2 秒）来なければ止める」ようにしておくこと
+------------------------------------------------------------------ */
+const WIDTH_PERIOD_MS = 50;
+const STOP_REPEAT = 5;
+let widthDir = 0;        // 今送っている向き
+let widthBtn = null;     // 押されているボタン
+let widthStart = 0;      // 押し始めた時刻
+let stopLeft = 0;        // あと何回停止を送るか
+
+function publishWidth(v) {
+  return connected && send({ op: 'publish', topic: topicOf('width'), msg: { data: v } });
+}
+
+function widthPress(btn, ev) {
+  if (widthBtn || btn.disabled) return; // 2 本指で開・閉を同時に押しても、先に押したほうだけ
+  widthBtn = btn;
+  widthDir = Number(btn.dataset.dir);
+  widthStart = performance.now();
+  stopLeft = 0;
+  btn.classList.add('on');
+  try { btn.setPointerCapture(ev.pointerId); } catch (e) { /* なくても動く */ }
+  publishWidth(widthDir);
+  document.getElementById('t_width').textContent = `${ITEMS.width.fmt(widthDir)}…`;
+}
+
+function widthRelease() {
+  if (!widthBtn) return;
+  const dir = widthDir;
+  const sec = ((performance.now() - widthStart) / 1000).toFixed(2);
+  widthBtn.classList.remove('on');
+  widthBtn = null;
+  widthDir = 0;
+  stopLeft = STOP_REPEAT;
+  publishWidth(0);
+  document.getElementById('t_width').textContent = `最後: ${ITEMS.width.fmt(dir)} ${sec} 秒`;
+  log(`${topicOf('width')}  data: ${dir} を ${sec} 秒 → 0  (幅 ${ITEMS.width.fmt(dir)})`);
+}
+
+setInterval(() => {
+  if (widthDir !== 0) publishWidth(widthDir);
+  else if (stopLeft > 0) { publishWidth(0); stopLeft--; }
+}, WIDTH_PERIOD_MS);
+
+document.querySelectorAll('#widthOpts .hold').forEach(btn => {
+  btn.addEventListener('pointerdown', ev => { ev.preventDefault(); widthPress(btn, ev); });
+  btn.addEventListener('pointerup', widthRelease);
+  btn.addEventListener('pointercancel', widthRelease);
+  btn.addEventListener('lostpointercapture', widthRelease);
+  btn.addEventListener('contextmenu', ev => ev.preventDefault()); // 長押しメニューを出さない
+});
+// アプリ切り替え・画面ロック・ウィンドウ外に出たときも止める
+window.addEventListener('blur', widthRelease);
+document.addEventListener('visibilitychange', () => { if (document.hidden) widthRelease(); });
 
 /* ------------------------------------------------------------------
    設定ダイアログ

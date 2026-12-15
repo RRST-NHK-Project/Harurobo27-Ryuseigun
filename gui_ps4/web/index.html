@@ -224,11 +224,11 @@ const DEFAULTS = {
   rxTopic: '/serial_rx_1',
 };
 function loadConfig() {
-  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('harurobo27_gui_ps4') || '{}')); }
+  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('gui_ps4') || '{}')); }
   catch (e) { return Object.assign({}, DEFAULTS); }
 }
 function saveConfig(c) {
-  try { localStorage.setItem('harurobo27_gui_ps4', JSON.stringify(c)); } catch (e) { /* 保存できなくても動作はする */ }
+  try { localStorage.setItem('gui_ps4', JSON.stringify(c)); } catch (e) { /* 保存できなくても動作はする */ }
 }
 let config = loadConfig();
 

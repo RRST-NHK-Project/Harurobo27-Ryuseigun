@@ -72,7 +72,7 @@ def show_url(context, *args, **kwargs):
 
 
 def generate_launch_description():
-    web_dir = os.path.join(get_package_share_directory('harurobo27_gui_ps4'), 'web')
+    web_dir = os.path.join(get_package_share_directory('gui_ps4'), 'web')
 
     http_port = LaunchConfiguration('http_port')
     ws_port = LaunchConfiguration('ws_port')

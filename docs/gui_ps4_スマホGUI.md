@@ -1,24 +1,24 @@
-# harurobo27_gui_ps4 — スマホ GUI（rosbridge）
+# gui_ps4 — スマホ GUI（rosbridge）
 
 スマホのブラウザから操作する仮想 PS4 コントローラー。rosbridge 経由で **`/joy`（`sensor_msgs/msg/Joy`）を PS4 と同じ並びで publish** するので、
 `/joy` を購読している既存ノード（`dev` の omni_stick / omni_crossKey、`teleop_tools` の各 host ノード）を**書き換えずに**そのまま動かせる。
 あわせて `/serial_rx_1`（`std_msgs/msg/Int16MultiArray`）の中身を画面中央に表示する。
 
-- ソース: `src/harurobo27_gui_ps4/`（2026-12-14 にパッケージ名・フォルダ名を `harurobo27_gui` から変更）
+- ソース: `src/gui_ps4/`（パッケージ名・フォルダ名は 2026-12-14 に `harurobo27_gui` → `harurobo27_gui_ps4`、2026-12-15 に `gui_ps4` へ変更）
 - Web ページは `web/index.html` 1 ファイル。roslib.js などの外部ライブラリは使わず、rosbridge の JSON プロトコルを直接話すので**インターネットなしで動く**。
 
 ## 準備（初回のみ）
 
 ```bash
 sudo apt install ros-jazzy-rosbridge-suite python3-qrcode
-cd ~/ros2_ws_harurobo27 && colcon build --symlink-install --packages-select harurobo27_gui_ps4
+cd ~/ros2_ws_harurobo27 && colcon build --symlink-install --packages-select gui_ps4
 ```
 
 ## 起動
 
 ```bash
 source ~/ros2_ws_harurobo27/install/setup.bash
-ros2 launch harurobo27_gui_ps4 gui.launch.py
+ros2 launch gui_ps4 gui.launch.py
 ```
 
 スマホを PC と同じネットワーク（Wi-Fi / テザリング）につなぎ、ブラウザで `http://<PC の IP>:8000` を開く。

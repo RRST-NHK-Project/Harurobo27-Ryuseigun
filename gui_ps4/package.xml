@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>harurobo27_gui_ps4</name>
+  <name>gui_ps4</name>
   <version>0.0.1</version>
   <description>rosbridge 経由でスマホのブラウザから操作する GUI（仮想 PS4 コントローラー / serial_rx モニタ）</description>
   <maintainer email="kobatake.h19@gmail.com">kobatake-ubuntu</maintainer>

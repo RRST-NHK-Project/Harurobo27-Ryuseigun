@@ -1,4 +1,4 @@
-# harurobo27_gui_ps4
+# gui_ps4
 
 スマホのブラウザから操作する、流星群用の仮想 PS4 コントローラーです。
 
@@ -15,7 +15,7 @@
 |:---|:---|
 | `web/index.html` | GUI 本体（HTML / CSS / JavaScript を 1 ファイルにまとめている） |
 | `launch/gui.launch.py` | rosbridge と、ページを配信する HTTP サーバを起動する |
-| `package.xml` / `CMakeLists.txt` | `web/` と `launch/` を `share/harurobo27_gui_ps4` にインストールする |
+| `package.xml` / `CMakeLists.txt` | `web/` と `launch/` を `share/gui_ps4` にインストールする |
 
 ---
 
@@ -28,7 +28,7 @@ sudo apt install ros-jazzy-rosbridge-suite python3-qrcode
 `python3-qrcode` は起動時に QR コードを表示するためのものです。入れなくても GUI は動きます（URL の文字だけ表示されます）。
 
 ```bash
-cd ~/ros2_ws_harurobo27 && colcon build --symlink-install --packages-select harurobo27_gui_ps4
+cd ~/ros2_ws_harurobo27 && colcon build --symlink-install --packages-select gui_ps4
 ```
 
 `--symlink-install` でビルドしていれば、`web/index.html` を書き換えたあとは再ビルド不要です（スマホでページを再読み込みするだけ）。
@@ -38,7 +38,7 @@ cd ~/ros2_ws_harurobo27 && colcon build --symlink-install --packages-select haru
 ## 3. 起動
 
 ```bash
-source ~/ros2_ws_harurobo27/install/setup.bash && ros2 launch harurobo27_gui_ps4 gui.launch.py
+source ~/ros2_ws_harurobo27/install/setup.bash && ros2 launch gui_ps4 gui.launch.py
 ```
 
 1. スマホを PC と同じネットワーク（Wi-Fi / テザリング）につなぐ。
@@ -69,7 +69,7 @@ URL は起動した時点の IP から作ります。起動したあとに Wi-Fi
 | `qr` | `true` | 起動時に URL と QR コードを表示する（`false` で表示しない） |
 
 ```bash
-ros2 launch harurobo27_gui_ps4 gui.launch.py http_port:=8080 ws_port:=9091
+ros2 launch gui_ps4 gui.launch.py http_port:=8080 ws_port:=9091
 ```
 
 ### ページの「設定」
@@ -172,4 +172,4 @@ source ~/ros2_ws_harurobo27/install/setup.bash && ros2 topic echo /joy
 - 修正後のページで、実際のスマホの R1 長押しが `0101…` にならないか、まだ確認していない（ページを 2 つ開いたテストでは値は混ざらなかった）。
 - 実機ロボットでの動作は未確認。
 
-作業の記録は [docs/harurobo27_gui_ps4_スマホGUI.md](../docs/harurobo27_gui_ps4_スマホGUI.md) にもあります。
+作業の記録は [docs/gui_ps4_スマホGUI.md](../docs/gui_ps4_スマホGUI.md) にもあります。

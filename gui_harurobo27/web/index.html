@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14161a">
+<title>流星群 機構 GUI</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1f2329;
+    --line: #353b45;
+    --text: #e6e8eb;
+    --muted: #8b939e;
+    --accent: #4da3ff;
+    --on: #ffb347;
+    --ok: #3ccf7a;
+    --ng: #ff5d5d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  body {
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* 上部バー */
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 6px 12px;
+    border-bottom: 1px solid var(--line); font-size: 14px; flex: none;
+    position: sticky; top: 0; background: var(--bg); z-index: 1;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ng); flex: none; }
+  .dot.ok { background: var(--ok); }
+  header .title { font-weight: 600; }
+  header .status { color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px 10px; font-size: 14px;
+  }
+
+  main { padding: 12px; display: flex; flex-direction: column; gap: 12px; max-width: 900px; width: 100%; margin: 0 auto; }
+
+  /* 項目（サイコロなど） */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .card h2 { margin: 0 0 8px; font-size: 18px; }
+  .group { display: grid; grid-template-columns: 7em 1fr; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .group:first-of-type { border-top: none; }
+  .group .label { font-size: 15px; }
+  .group .label small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .opts { display: flex; gap: 8px; }
+  .opt {
+    flex: 1; min-height: 56px; font-size: 18px; font-weight: 600;
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    touch-action: manipulation;
+  }
+  .opt:active { transform: scale(0.97); }
+  .opt.sel { background: var(--on); border-color: var(--on); color: #1a1205; }
+  .opt:disabled { opacity: .4; }
+  @media (max-width: 420px) {
+    .group { grid-template-columns: 1fr; }
+  }
+
+  /* 送信ログ */
+  #log { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); margin: 0; white-space: pre-wrap; max-height: 8.5em; overflow: auto; }
+
+  /* 設定ダイアログ */
+  dialog {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    width: min(420px, 92vw); padding: 16px; user-select: text; -webkit-user-select: text;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  dialog input {
+    width: 100%; padding: 8px; font-size: 16px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  dialog button { padding: 8px 16px; font-size: 15px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  dialog button.primary { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="dot" id="dot"></div>
+    <span class="title">流星群 機構</span>
+    <span class="status" id="status">未接続</span>
+    <button id="btnCfg">設定</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>サイコロ</h2>
+
+      <div class="group">
+        <div class="label">幅<small id="t_width"></small></div>
+        <div class="opts" data-key="width">
+          <button class="opt" data-val="1">開</button>
+          <button class="opt" data-val="0">閉</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="label">サイコロの回転<small id="t_rotate"></small></div>
+        <div class="opts" data-key="rotate">
+          <button class="opt" data-val="90">90°</button>
+          <button class="opt" data-val="180">180°</button>
+          <button class="opt" data-val="270">270°</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="label">手首の回転<small id="t_wrist"></small></div>
+        <div class="opts" data-key="wrist">
+          <button class="opt" data-val="0">0°</button>
+          <button class="opt" data-val="45">45°</button>
+          <button class="opt" data-val="90">90°</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>送信ログ</h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <dialog id="dlg">
+    <form method="dialog">
+      <label for="wsUrl">rosbridge の URL</label>
+      <input id="wsUrl" type="text" inputmode="url" autocomplete="off">
+      <label for="widthTopic">幅の開閉のトピック（std_msgs/Int16）</label>
+      <input id="widthTopic" type="text" autocomplete="off">
+      <label for="rotateTopic">サイコロの回転のトピック（std_msgs/Int16）</label>
+      <input id="rotateTopic" type="text" autocomplete="off">
+      <label for="wristTopic">手首の回転のトピック（std_msgs/Int16）</label>
+      <input id="wristTopic" type="text" autocomplete="off">
+      <div class="row">
+        <button value="cancel">キャンセル</button>
+        <button value="ok" class="primary">保存して再接続</button>
+      </div>
+    </form>
+  </dialog>
+
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------
+   設定（ブラウザに保存）
+------------------------------------------------------------------ */
+const DEFAULTS = {
+  wsUrl: `ws://${location.hostname || 'localhost'}:9090`,
+  widthTopic: '/dice/width',
+  rotateTopic: '/dice/rotate',
+  wristTopic: '/dice/wrist',
+};
+const STORAGE_KEY = 'gui_harurobo27';
+function loadConfig() {
+  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')); }
+  catch (e) { return Object.assign({}, DEFAULTS); }
+}
+function saveConfig(c) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch (e) { /* 保存できなくても動作はする */ }
+}
+let config = loadConfig();
+
+/* ------------------------------------------------------------------
+   項目の定義
+     width : 1 = 開, 0 = 閉            （状態なので latch する）
+     rotate: 90 / 180 / 270 [deg]      （動作なので latch しない。後から起動したノードに再送されないように）
+     wrist : 0 / 45 / 90 [deg]         （状態なので latch する）
+------------------------------------------------------------------ */
+const ITEMS = {
+  width:  { topicKey: 'widthTopic',  latch: true,  name: '幅',           fmt: v => (v === 1 ? '開' : '閉') },
+  rotate: { topicKey: 'rotateTopic', latch: false, name: 'サイコロ回転', fmt: v => `${v}°` },
+  wrist:  { topicKey: 'wristTopic',  latch: true,  name: '手首',         fmt: v => `${v}°` },
+};
+function topicOf(key) { return config[ITEMS[key].topicKey]; }
+
+/* ------------------------------------------------------------------
+   rosbridge クライアント（roslib.js を使わない最小実装。オフラインでも動く）
+------------------------------------------------------------------ */
+const dotEl = document.getElementById('dot');
+const statusEl = document.getElementById('status');
+const logEl = document.getElementById('log');
+let ws = null;
+let connected = false;
+let reconnectTimer = null;
+
+function setStatus(ok, text) {
+  connected = ok;
+  dotEl.classList.toggle('ok', ok);
+  statusEl.textContent = text;
+  document.querySelectorAll('.opt').forEach(b => { b.disabled = !ok; });
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(obj)); return true; }
+  return false;
+}
+
+function connect() {
+  clearTimeout(reconnectTimer);
+  if (ws) { ws.onclose = null; ws.close(); }
+  setStatus(false, `接続中… ${config.wsUrl}`);
+  try {
+    ws = new WebSocket(config.wsUrl);
+  } catch (e) {
+    setStatus(false, `URL が不正: ${config.wsUrl}`);
+    return;
+  }
+  ws.onopen = () => {
+    setStatus(true, `接続済み ${config.wsUrl}`);
+    for (const key of Object.keys(ITEMS)) {
+      send({ op: 'advertise', topic: topicOf(key), type: 'std_msgs/msg/Int16', latch: ITEMS[key].latch });
+    }
+  };
+  ws.onmessage = (ev) => {
+    let m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.op === 'status' && m.level === 'error') statusEl.textContent = `エラー: ${m.msg}`;
+  };
+  ws.onclose = () => {
+    setStatus(false, '切断 — 2 秒後に再接続');
+    reconnectTimer = setTimeout(connect, 2000);
+  };
+  ws.onerror = () => { /* onclose で処理する */ };
+}
+
+/* ------------------------------------------------------------------
+   ボタン → publish（押したときに 1 回だけ送る）
+------------------------------------------------------------------ */
+function log(text) {
+  const t = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+  logEl.textContent = `${t}  ${text}\n` + logEl.textContent.split('\n').slice(0, 30).join('\n');
+}
+
+function select(key, value, btn) {
+  const item = ITEMS[key];
+  const ok = connected && send({ op: 'publish', topic: topicOf(key), msg: { data: value } });
+  if (!ok) { log(`送れませんでした（未接続）: ${item.name} ${item.fmt(value)}`); return; }
+  btn.parentElement.querySelectorAll('.opt').forEach(b => b.classList.toggle('sel', b === btn));
+  document.getElementById(`t_${key}`).textContent = `最後に送信: ${item.fmt(value)}`;
+  log(`${topicOf(key)}  data: ${value}  (${item.name} ${item.fmt(value)})`);
+}
+
+document.querySelectorAll('.opts').forEach(group => {
+  const key = group.dataset.key;
+  group.querySelectorAll('.opt').forEach(btn => {
+    btn.addEventListener('click', () => select(key, Number(btn.dataset.val), btn));
+  });
+});
+
+/* ------------------------------------------------------------------
+   設定ダイアログ
+------------------------------------------------------------------ */
+const dlg = document.getElementById('dlg');
+const FIELDS = ['wsUrl', 'widthTopic', 'rotateTopic', 'wristTopic'];
+document.getElementById('btnCfg').addEventListener('click', () => {
+  FIELDS.forEach(f => { document.getElementById(f).value = config[f]; });
+  dlg.showModal();
+});
+dlg.addEventListener('close', () => {
+  if (dlg.returnValue !== 'ok') return;
+  FIELDS.forEach(f => { config[f] = document.getElementById(f).value.trim() || DEFAULTS[f]; });
+  saveConfig(config);
+  connect();
+});
+
+connect();
+</script>
+</body>
+</html>

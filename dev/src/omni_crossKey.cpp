@@ -71,10 +71,10 @@ public:
         | data[24] | TR8 | 0 or 1|
         */
 
-        #define left_front MD1 //左前　変数名変更
-        #define left_back MD2  //左後　変数名変更
-        #define right_front MD3//右前　変数名変更
-        #define right_back MD4 //右後　変数名変更
+        #define MD_left_front MD1 //左前　変数名変更
+        #define MD_left_back MD2  //左後　変数名変更
+        #define MD_right_front MD3//右前　変数名変更
+        #define MD_right_back MD4 //右後　変数名変更
         #define speed 100/255*100   //速度pwm100に設定
 
 
@@ -147,38 +147,38 @@ private:
         // 以降、配列data_を操作する
         
         if(UP){
-        ctrlPkt_.setMD(left_front, 100);
-        ctrlPkt_.setMD(right_front, 100);
-        ctrlPkt_.setMD(left_back, 100);
-        ctrlPkt_.setMD(right_back, 100);
+        ctrlPkt_.setMD(MD_left_front, 50);
+        ctrlPkt_.setMD(MD_right_front, 50);
+        ctrlPkt_.setMD(MD_left_back, 50);
+        ctrlPkt_.setMD(MD_right_back, 50);
         std::cout << "UP" << std::endl;
         }
         else if(DOWN){
-        ctrlPkt_.setMD(left_front, -100);
-        ctrlPkt_.setMD(right_front, -100);
-        ctrlPkt_.setMD(left_back, -100);
-        ctrlPkt_.setMD(right_back, -100);
+        ctrlPkt_.setMD(MD_left_front, -50);
+        ctrlPkt_.setMD(MD_right_front, -50);
+        ctrlPkt_.setMD(MD_left_back, -50);
+        ctrlPkt_.setMD(MD_right_back, -50);
         std::cout << "DOWN" << std::endl;
         }
         else if(LEFT){
-        ctrlPkt_.setMD(left_front, -100);
-        ctrlPkt_.setMD(right_front, 100);
-        ctrlPkt_.setMD(left_back, 100);
-        ctrlPkt_.setMD(right_back, -100);
+        ctrlPkt_.setMD(MD_left_front, -50);
+        ctrlPkt_.setMD(MD_right_front, 50);
+        ctrlPkt_.setMD(MD_left_back, 50);
+        ctrlPkt_.setMD(MD_right_back, -50);
         std::cout << "LEFT" << std::endl;
         }
         else if(RIGHT){
-        ctrlPkt_.setMD(left_front, 100);
-        ctrlPkt_.setMD(right_front, -100);
-        ctrlPkt_.setMD(left_back, -100);
-        ctrlPkt_.setMD(right_back, 100);
+        ctrlPkt_.setMD(MD_left_front, 50);
+        ctrlPkt_.setMD(MD_right_front, -50);
+        ctrlPkt_.setMD(MD_left_back, -50);
+        ctrlPkt_.setMD(MD_right_back, 50);
         std::cout << "RIGHT" << std::endl;
         }
         else{
-        ctrlPkt_.setMD(left_front, 0);
-        ctrlPkt_.setMD(right_front, 0);
-        ctrlPkt_.setMD(left_back, 0);
-        ctrlPkt_.setMD(right_back, 0);
+        ctrlPkt_.setMD(MD_left_front, 0);
+        ctrlPkt_.setMD(MD_right_front, 0);
+        ctrlPkt_.setMD(MD_left_back, 0);
+        ctrlPkt_.setMD(MD_right_back, 0);
         }
         //}
 

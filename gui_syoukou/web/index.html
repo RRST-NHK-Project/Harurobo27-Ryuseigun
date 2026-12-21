@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14161a">
+<title>流星群 昇降 GUI</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1f2329;
+    --line: #353b45;
+    --text: #e6e8eb;
+    --muted: #8b939e;
+    --accent: #4da3ff;
+    --on: #ffb347;
+    --ok: #3ccf7a;
+    --ng: #ff5d5d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  body {
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* 上部バー */
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 6px 12px;
+    border-bottom: 1px solid var(--line); font-size: 14px; flex: none;
+    position: sticky; top: 0; background: var(--bg); z-index: 1;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ng); flex: none; }
+  .dot.ok { background: var(--ok); }
+  header .title { font-weight: 600; }
+  header .status { color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px 10px; font-size: 14px;
+  }
+
+  main { padding: 12px; display: flex; flex-direction: column; gap: 12px; max-width: 900px; width: 100%; margin: 0 auto; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .card h2 { margin: 0 0 4px; font-size: 18px; }
+  .card .sub { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+
+  /* ステップボタン */
+  .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+  .step {
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    min-height: 56px; padding: 8px 12px; font-size: 17px; font-weight: 600;
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    touch-action: manipulation;
+  }
+  .step .no {
+    flex: none; width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center;
+    font-size: 14px; background: var(--panel); border: 1px solid var(--line);
+  }
+  .step .txt small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .step:active { transform: scale(0.98); }
+  .step:disabled { opacity: .4; }
+  /* 押している間だけ光る（離したら元に戻る） */
+  .step.on { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
+  .step.on .no { background: #0b1a2b; color: var(--accent); border-color: #0b1a2b; }
+  .step.on .txt small { color: #0b1a2b; }
+  /* 長押しボタン: 長押しメニューやスクロールが出ないようにする */
+  .step.hold { touch-action: none; }
+
+  /* スマホ: 右端にボタンのない帯を作り、そこを触ってスクロールする（ボタンの誤操作防止） */
+  .scroll-strip { display: none; }
+  @media (max-width: 820px) {
+    main { padding-right: 64px; }
+    .scroll-strip {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      position: fixed; top: 0; bottom: 0; right: env(safe-area-inset-right); width: 52px;
+      pointer-events: none; /* 触ってもページがスクロールするだけ */
+      border-left: 1px dashed var(--line);
+      background: repeating-linear-gradient(180deg, transparent 0 14px, rgba(255,255,255,.03) 14px 28px);
+      color: var(--muted); font-size: 12px;
+    }
+    .scroll-strip .label { writing-mode: vertical-rl; letter-spacing: .2em; }
+    .scroll-strip .arrow { font-size: 18px; }
+  }
+
+  #log { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); margin: 0; white-space: pre-wrap; max-height: 8.5em; overflow: auto; }
+
+  /* 設定ダイアログ */
+  dialog {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    width: min(420px, 92vw); padding: 16px; user-select: text; -webkit-user-select: text;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  dialog input {
+    width: 100%; padding: 8px; font-size: 16px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  dialog button { padding: 8px 16px; font-size: 15px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  dialog button.primary { background: var(--accent); border-color: var(--accent); color: #0b1a2b; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="dot" id="dot"></div>
+    <span class="title">流星群 昇降</span>
+    <span class="status" id="status">未接続</span>
+    <button id="btnCfg">設定</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>段差越え</h2>
+      <p class="sub" id="topicInfo"></p>
+      <div class="steps" id="steps"></div>
+    </section>
+
+    <section class="card">
+      <h2>送信ログ</h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <div class="scroll-strip" aria-hidden="true"><span class="arrow">↕</span><span class="label">ここでスクロール</span><span class="arrow">↕</span></div>
+
+  <dialog id="dlg">
+    <form method="dialog">
+      <label for="wsUrl">rosbridge の URL</label>
+      <input id="wsUrl" type="text" inputmode="url" autocomplete="off">
+      <label for="stepTopic">ステップのトピック（std_msgs/Int16、0 = 離した / 1〜11 = 各ステップ）</label>
+      <input id="stepTopic" type="text" autocomplete="off">
+      <div class="row">
+        <button value="cancel">キャンセル</button>
+        <button value="ok" class="primary">保存して再接続</button>
+      </div>
+    </form>
+  </dialog>
+
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------
+   設定（ブラウザに保存）
+------------------------------------------------------------------ */
+const DEFAULTS = {
+  wsUrl: `ws://${location.hostname || 'localhost'}:9090`,
+  stepTopic: '/syoukou/step',
+};
+const STORAGE_KEY = 'gui_syoukou';
+function loadConfig() {
+  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')); }
+  catch (e) { return Object.assign({}, DEFAULTS); }
+}
+function saveConfig(c) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch (e) { /* 保存できなくても動作はする */ }
+}
+let config = loadConfig();
+
+/* ------------------------------------------------------------------
+   ステップの定義
+   すべて 1 つのトピック（std_msgs/Int16）に、ボタンの番号を data として送る。
+     0      : ボタンを離した後
+     1〜11  : 下の STEPS の順番
+   何も押していない間は何も送らない。0 はボタンを押した後にだけ送る。
+     タップ  : 番号を TAP_REPEAT 回 → 0 を ZERO_REPEAT 回送って止まる
+     長押し（hold: true、前進）: 押している間だけ番号を送り、離すと 0 を ZERO_REPEAT 回送って止まる
+   動作の指令なので latch しない（後から起動したノードが昔の指令で動き出さないように）
+------------------------------------------------------------------ */
+const STEPS = [
+  { v: 1,  text: 'キャスター下げ' },
+  { v: 2,  text: '前２輪上げ' },
+  { v: 3,  text: '前進（長押し）', note: '前２輪壁超え', hold: true },
+  { v: 4,  text: '前２輪下げ' },
+  { v: 5,  text: 'キャスター上げ' },
+  { v: 6,  text: '前進（長押し）', note: 'キャスター壁超え', hold: true },
+  { v: 7,  text: 'キャスター下げ' },
+  { v: 8,  text: '後２輪上げ' },
+  { v: 9,  text: '前進（長押し）', note: '後２輪壁超え', hold: true },
+  { v: 10, text: '後２輪下げ' },
+  { v: 11, text: 'キャスター上げ' },
+];
+const IDLE_VALUE = 0;
+const PERIOD_MS = 50;  // 送信周期
+// rosbridge（TCP）と ROS 2 の既定 QoS（reliable）で届くので 1 回ずつで足りる
+const TAP_REPEAT = 1;  // タップのとき番号を何回送るか
+const ZERO_REPEAT = 1; // 離した後に 0 を何回送るか
+function nameOf(v) {
+  if (v === IDLE_VALUE) return '離した';
+  const s = STEPS.find(s => s.v === v);
+  if (!s) return `${v}`;
+  const text = s.text.replace('（長押し）', '');
+  return s.note ? `${text}（${s.note}）` : text;
+}
+
+/* ------------------------------------------------------------------
+   rosbridge クライアント（roslib.js を使わない最小実装。オフラインでも動く）
+------------------------------------------------------------------ */
+const dotEl = document.getElementById('dot');
+const statusEl = document.getElementById('status');
+const logEl = document.getElementById('log');
+let ws = null;
+let connected = false;
+let reconnectTimer = null;
+
+function setStatus(ok, text) {
+  connected = ok;
+  dotEl.classList.toggle('ok', ok);
+  statusEl.textContent = text;
+  if (!ok) { holdRelease(); tapLeft = 0; zeroLeft = 0; } // 切れたら離した扱いにする
+  document.querySelectorAll('.step').forEach(b => { b.disabled = !ok; });
+}
+
+function send(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(obj)); return true; }
+  return false;
+}
+
+function connect() {
+  clearTimeout(reconnectTimer);
+  if (ws) { ws.onclose = null; ws.close(); }
+  document.getElementById('topicInfo').textContent =
+    `${config.stepTopic}（std_msgs/Int16）に番号を送る。離した後は 0`;
+  setStatus(false, `接続中… ${config.wsUrl}`);
+  try {
+    ws = new WebSocket(config.wsUrl);
+  } catch (e) {
+    setStatus(false, `URL が不正: ${config.wsUrl}`);
+    return;
+  }
+  ws.onopen = () => {
+    setStatus(true, `接続済み ${config.wsUrl}`);
+    send({ op: 'advertise', topic: config.stepTopic, type: 'std_msgs/msg/Int16', latch: false });
+  };
+  ws.onmessage = (ev) => {
+    let m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.op === 'status' && m.level === 'error') statusEl.textContent = `エラー: ${m.msg}`;
+  };
+  ws.onclose = () => {
+    setStatus(false, '切断 — 2 秒後に再接続');
+    reconnectTimer = setTimeout(connect, 2000);
+  };
+  ws.onerror = () => { /* onclose で処理する */ };
+}
+
+/* ------------------------------------------------------------------
+   送信ループ: 50 ms ごとに今の値を送る
+     長押し中 → その番号 / タップ直後 → 番号を TAP_REPEAT 回
+     → 離した後 → 0 を ZERO_REPEAT 回 → それ以外は何も送らない
+   通信が切れると 0 も届かないので、受信ノード側でも
+   「前進の番号が一定時間（例: 0.2 秒）来なければ止める」ようにしておくこと
+   ボタンは押している間だけ光る
+------------------------------------------------------------------ */
+function log(text) {
+  const t = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+  logEl.textContent = `${t}  ${text}\n` + logEl.textContent.split('\n').slice(0, 30).join('\n');
+}
+
+let holdValue = IDLE_VALUE; // 長押し中の番号
+let holdBtn = null;         // 押されている長押しボタン
+let holdStart = 0;          // 押し始めた時刻
+let tapValue = IDLE_VALUE;  // タップで送る番号
+let tapLeft = 0;            // あと何回タップの番号を送るか
+let zeroLeft = 0;           // あと何回 0 を送るか
+
+function publishNow() {
+  let v;
+  if (holdValue !== IDLE_VALUE) {
+    v = holdValue;
+  } else if (tapLeft > 0) {
+    v = tapValue;
+    tapLeft--;
+    if (tapLeft === 0) zeroLeft = ZERO_REPEAT; // 番号を送り終えたら 0 に戻す
+  } else if (zeroLeft > 0) {
+    v = IDLE_VALUE;
+    zeroLeft--;
+  } else {
+    return false; // 何も押していない: 送らない
+  }
+  return connected && send({ op: 'publish', topic: config.stepTopic, msg: { data: v } });
+}
+setInterval(publishNow, PERIOD_MS);
+
+function tap(v) {
+  if (!connected || holdBtn) return; // 長押し中のタップは無視
+  tapValue = v;
+  tapLeft = TAP_REPEAT;
+  zeroLeft = 0;
+  publishNow(); // 次の周期を待たずにすぐ送る
+  log(`${config.stepTopic}  data: ${v} → 0  (${nameOf(v)})`);
+}
+
+function holdPress(btn, v, ev) {
+  if (holdBtn || btn.disabled) return; // 2 本指で同時に押しても、先に押したほうだけ
+  holdBtn = btn;
+  holdValue = v;
+  holdStart = performance.now();
+  tapLeft = 0;
+  zeroLeft = 0;
+  btn.classList.add('on');
+  try { btn.setPointerCapture(ev.pointerId); } catch (e) { /* なくても動く */ }
+  publishNow();
+}
+
+function holdRelease() {
+  if (!holdBtn) return;
+  const v = holdValue;
+  const sec = ((performance.now() - holdStart) / 1000).toFixed(2);
+  holdBtn.classList.remove('on');
+  holdBtn = null;
+  holdValue = IDLE_VALUE;
+  zeroLeft = ZERO_REPEAT;
+  publishNow(); // すぐ 0 を送る
+  log(`${config.stepTopic}  data: ${v} を ${sec} 秒 → 0  (${nameOf(v)})`);
+}
+
+
+const stepsEl = document.getElementById('steps');
+STEPS.forEach(s => {
+  const b = document.createElement('button');
+  b.className = s.hold ? 'step hold' : 'step';
+  b.dataset.val = s.v;
+  b.innerHTML = `<span class="no">${s.v}</span><span class="txt"></span>`;
+  const txt = b.querySelector('.txt');
+  txt.textContent = s.text;
+  if (s.note) { const sm = document.createElement('small'); sm.textContent = s.note; txt.appendChild(sm); }
+  if (s.hold) {
+    b.addEventListener('pointerdown', ev => { ev.preventDefault(); holdPress(b, s.v, ev); });
+    b.addEventListener('pointerup', holdRelease);
+    b.addEventListener('pointercancel', holdRelease);
+    b.addEventListener('lostpointercapture', holdRelease);
+    b.addEventListener('contextmenu', ev => ev.preventDefault()); // 長押しメニューを出さない
+  } else {
+    b.addEventListener('click', () => tap(s.v));
+    // タップのボタンも、指が触れている間だけ光らせる
+    b.addEventListener('pointerdown', () => { if (!b.disabled) b.classList.add('on'); });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) {
+      b.addEventListener(t, () => b.classList.remove('on'));
+    }
+  }
+  stepsEl.appendChild(b);
+});
+// アプリ切り替え・画面ロック・ウィンドウ外に出たときも離した扱いにする
+window.addEventListener('blur', holdRelease);
+document.addEventListener('visibilitychange', () => { if (document.hidden) holdRelease(); });
+
+
+/* ------------------------------------------------------------------
+   設定ダイアログ
+------------------------------------------------------------------ */
+const dlg = document.getElementById('dlg');
+const FIELDS = ['wsUrl', 'stepTopic'];
+document.getElementById('btnCfg').addEventListener('click', () => {
+  FIELDS.forEach(f => { document.getElementById(f).value = config[f]; });
+  dlg.showModal();
+});
+dlg.addEventListener('close', () => {
+  if (dlg.returnValue !== 'ok') return;
+  FIELDS.forEach(f => { config[f] = document.getElementById(f).value.trim() || DEFAULTS[f]; });
+  saveConfig(config);
+  connect();
+});
+
+connect();
+</script>
+</body>
+</html>

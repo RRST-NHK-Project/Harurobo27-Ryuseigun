@@ -42,10 +42,10 @@ float target_v[4] = {0.0, 0.0, 0.0, 0.0}; // 目標速度（rps）
 #define max_turn_rps 50.0  //旋回速度(rps) ※PIDなしではpwm値
 const float speed_LOW = 0.3;
 const float speed_HIGH = 1;
-#define left_front MD1 //左前　変数名変更
-#define left_back MD2  //左後　変数名変更
-#define right_front MD3//右前　変数名変更
-#define right_back MD4 //右後　変数名変更
+#define MD_left_front MD1 //左前　変数名変更
+#define MD_left_back MD2  //左後　変数名変更
+#define MD_right_front MD3//右前　変数名変更
+#define MD_right_back MD4 //右後　変数名変更
 
 
 
@@ -196,10 +196,10 @@ private:
             for(int i=0;i<4;i++)
                 target_v[i] = 0;
         }       
-        ctrlPkt_.setMD(left_front, target_v[0]);
-        ctrlPkt_.setMD(right_front, target_v[1]);
-        ctrlPkt_.setMD(left_back, target_v[2]);
-        ctrlPkt_.setMD(right_back, target_v[3]);
+        ctrlPkt_.setMD(MD_left_front, target_v[0]);
+        ctrlPkt_.setMD(MD_right_front, target_v[1]);
+        ctrlPkt_.setMD(MD_left_back, target_v[2]);
+        ctrlPkt_.setMD(MD_right_back, target_v[3]);
         // 500 ms に1回だけ表示
         RCLCPP_INFO_THROTTLE(this->get_logger(), *this->get_clock(), 500,"MD: %f, %f, %f, %f", target_v[0], target_v[1], target_v[2], target_v[3]);
 

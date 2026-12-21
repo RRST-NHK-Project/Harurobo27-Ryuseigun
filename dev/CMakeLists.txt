@@ -12,7 +12,7 @@ find_package(std_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(common REQUIRED)
 
-add_executable(dev src/omni_stick.cpp)
+add_executable(dev src/syoukou.cpp)
 target_include_directories(dev PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
